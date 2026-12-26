@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COBRA drive viewer: Dubai</title>
+<meta name="description" content="3D point cloud from one drive of a car with six cameras through The Greens and Barsha Heights, Dubai. Draft.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+
+<aside id="panel">
+  <header>
+    <h1>COBRA drive, Dubai</h1>
+    <p class="sub">The Greens and Barsha Heights, 12 November 2026. 3D point cloud from one drive with six cameras on a car.</p>
+    <p class="draft">Draft: photo colours only, with gaps</p>
+  </header>
+
+  <section>
+    <h2>Go to</h2>
+    <select id="goto" aria-label="Go to a part of the drive"><option value="">Whole drive</option></select>
+  </section>
+
+  <section>
+    <h2>Drive along</h2>
+    <div class="play"><button id="play" aria-pressed="false">Play</button><input type="range" id="along" min="0" max="1000" value="0" step="1" aria-label="Position along the drive"></div>
+    <div class="note flat" id="alongText"></div>
+  </section>
+
+  <section>
+    <h2>Colour by</h2>
+    <label class="row"><input type="radio" name="mode" value="0" checked> Photo colours</label>
+    <label class="row"><input type="radio" name="mode" value="1"> Height above the road</label>
+    <div id="legend" hidden><div class="bar"></div><div class="ticks"><span>0 m</span><span>10</span><span>20</span><span>30</span><span>40 m</span></div></div>
+    <label class="row off"><input type="radio" disabled> Surface temperature <em>not yet</em></label>
+    <label class="row off"><input type="radio" disabled> Material <em>not yet</em></label>
+    <label class="row off"><input type="radio" disabled> Mean radiant temperature <em>not yet</em></label>
+  </section>
+
+  <section>
+    <h2>Show</h2>
+    <label class="row"><input type="checkbox" id="above" checked> Buildings, trees, cars</label>
+    <label class="row"><input type="checkbox" id="route" checked> <i class="ln" style="background:#e8eaed"></i> Driven route</label>
+    <label class="row"><input type="checkbox" id="gaps" checked> <i class="ln" style="background:#F28E2B"></i> Driven, no points yet</label>
+    <label class="row"><input type="checkbox" id="map" checked> <i class="sw" style="background:#2c3139;border:1px solid #4b535f"></i> Street map</label>
+    <label class="row"><input type="checkbox" id="edl" checked> Edge shading</label>
+    <label class="row size">Point size <input type="range" id="size" min="0.5" max="2" step="0.05" value="1"></label>
+  </section>
+
+  <section>
+    <details><summary><h2>About this draft</h2></summary>
+      <p id="about"></p>
+      <p>Moving cars, people and some leftover sky are still in the cloud. The road is drawn flat, so real slopes are missing. Colours are evened out by eye between the cameras. Building heights and positions have not been checked.</p>
+      <p>3D reconstruction with LoopMap, for noncommercial research use only.</p>
+    </details>
+  </section>
+
+  <section class="help">
+    <p>Drag to move, right-drag or two fingers to turn, scroll or pinch to zoom. Click a point for its values, double-click to go there.</p>
+    <p><button id="top">From above</button> <button id="link">Link to this view</button></p>
+  </section>
+</aside>
+
+<button id="panelToggle" aria-controls="panel" aria-expanded="false">Layers</button>
+<button id="compass" title="North up" aria-label="Turn north up"><span>N</span></button>
+<div id="info" hidden></div>
+<div id="status" role="status">Loading</div>
+<div id="attrib">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

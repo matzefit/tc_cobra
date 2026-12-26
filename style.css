@@ -1,0 +1,56 @@
+:root { --stage: #121418; --panel: #1d2026; --panel-2: #262a31; --ink: #e8eaed; --ink-2: #b4bac2; --ink-3: #868e98; --line: #31363e; --accent: #7fb0e8; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--stage); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; touch-action: none; }
+#panel { position: fixed; top: 12px; left: 12px; max-height: calc(100% - 24px); width: 280px; overflow-y: auto; background: var(--panel); border-radius: 8px; box-shadow: 0 2px 14px rgba(0, 0, 0, .45); padding: 14px 16px; z-index: 5; }
+#panel h1 { font-size: 17px; margin: 0 0 2px; }
+.sub { margin: 0 0 6px; color: var(--ink-2); }
+.draft { margin: 0 0 10px; color: #F28E2B; }
+#panel section { border-top: 1px solid var(--line); padding: 10px 0 8px; }
+#panel h2 { font-size: 12px; color: var(--ink-3); margin: 0 0 6px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 7px; padding: 3px 0; cursor: pointer; }
+.row input { margin: 0; }
+.row.off { color: var(--ink-3); cursor: default; }
+.row.off em { font-style: normal; font-size: 11px; margin-left: auto; }
+.row.size input { flex: 1; min-width: 0; }
+.sw { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.ln { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+.note { color: var(--ink-2); font-size: 12px; margin-top: 4px; min-height: 1.4em; }
+.play { display: flex; align-items: center; gap: 8px; }
+.play button { width: 56px; }
+.play input { flex: 1; min-width: 0; }
+#legend { margin: 2px 0 6px 20px; font-size: 11px; color: var(--ink-3); }
+#legend .bar { height: 9px; border-radius: 2px; background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725); }
+#legend .ticks { display: flex; justify-content: space-between; margin-top: 2px; }
+details summary { cursor: pointer; }
+details summary h2 { display: inline; }
+details p { color: var(--ink-2); margin: 6px 0; }
+.help p { margin: 0 0 8px; color: var(--ink-2); }
+select { width: 100%; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+button { font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; cursor: pointer; color: var(--ink); }
+button:hover { background: #30353d; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#info { position: fixed; right: 12px; bottom: 34px; width: 270px; background: var(--panel); border-radius: 8px; box-shadow: 0 2px 14px rgba(0, 0, 0, .45); padding: 12px 14px; z-index: 6; }
+#info h3 { margin: 0 20px 6px 0; font-size: 14px; }
+#info table { border-collapse: collapse; width: 100%; }
+#info td { padding: 2px 0; color: var(--ink-2); }
+#info td:last-child { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+#info .close { position: absolute; top: 6px; right: 6px; border: 0; background: none; font-size: 16px; color: var(--ink-3); }
+a { color: var(--accent); }
+#status, #attrib { position: fixed; bottom: 6px; color: var(--ink-2); font-size: 11px; z-index: 4; background: rgba(29, 32, 38, .85); padding: 2px 6px; border-radius: 3px; }
+#status { left: 304px; }
+#attrib { right: 8px; }
+#compass { position: fixed; right: 14px; top: 14px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 6px rgba(0, 0, 0, .4); display: grid; place-items: center; z-index: 4; }
+#compass span { font-weight: 700; color: #ff7a6b; display: block; }
+#panelToggle { display: none; }
+@media (max-width: 720px) {
+  #panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 55vh; border-radius: 10px 10px 0 0; transform: translateY(105%); transition: transform .2s; }
+  body.open #panel { transform: none; }
+  #panelToggle { display: block; position: fixed; left: 12px; bottom: 12px; z-index: 6; padding: 9px 16px; font-size: 14px; background: var(--panel); box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+  body.open #panelToggle { bottom: calc(55vh + 8px); }
+  #info { left: 12px; right: 12px; width: auto; bottom: 62px; }
+  body.open #info { display: none; }
+  #status { left: 12px; top: 12px; bottom: auto; }
+  .row { padding: 6px 0; }
+}
