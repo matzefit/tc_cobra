@@ -320,7 +320,7 @@ async function main() {
   resize();
   IDX = await (await fetch(`${DATA}index.json`)).json();
   const R = IDX.route, km = (2 * (R.x.length - 1) / 1000).toFixed(1), miss = R.ok.reduce((s, v) => s + (v ? 0 : 2), 0);
-  $('about').textContent = `Built from ${IDX.pieces.shown} of ${IDX.pieces.all} pieces of the drive (${(IDX.points[0] / 1e6).toFixed(0)} million points). The others failed the check and are being computed again: ${(miss / 1000).toFixed(1)} of ${km} km have no points nearby, drawn in orange.`;
+  $('about').textContent = `Built from ${IDX.pieces.shown} of ${IDX.pieces.all} pieces of the drive (${(IDX.points[0] / 1e6).toFixed(0)} million points). The others failed the check twice and are left out: ${(miss / 1000).toFixed(1)} of ${km} km have no points nearby, drawn in orange.`;
   IDX.sections.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${clock(R.t[s.a]).slice(0, 5)}, ${(2 * (s.b - s.a) / 1000).toFixed(1)} km`; $('goto').append(o); });
   if (params.get('mode') === '1') document.querySelector('input[name=mode][value="1"]').checked = true;
   if (params.has('show')) { const on = params.get('show').split(','); LAYERS.forEach((k) => { $(k).checked = on.includes(k); }); }
