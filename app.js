@@ -23,9 +23,9 @@ async function fetchBuf(url) {
   if (h[0] !== 0x1f || h[1] !== 0x8b) return buf;      // already unpacked by the host
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-/** a block of n points as build_viewer_data.py packs it: 10 bytes each, places and colours as differences */
+/** a block of n points as build_viewer_data.py packs it: 12 bytes each, places, colours and temperatures as differences */
 function decode(a, n) {
-  const pos = new Uint16Array(3 * n), col = new Uint8Array(4 * n);
+  const pos = new Uint16Array(3 * n), col = new Uint8Array(4 * n), val = new Uint8Array(2 * n);
   for (let k = 0; k < 3; k++) {
     const lo = 2 * k * n, hi = lo + n;
     for (let i = 0, v = 0, j = k; i < n; i++, j += 3) { const z = a[lo + i] | (a[hi + i] << 8); v = (v + ((z >>> 1) ^ -(z & 1))) & 0xffff; pos[j] = v; }
@@ -35,7 +35,8 @@ function decode(a, n) {
     g = (g + a[o + i]) & 255; r = (r + a[o + n + i]) & 255; b = (b + a[o + 2 * n + i]) & 255;
     col[j] = (r + g) & 255; col[j + 1] = g; col[j + 2] = (b + g) & 255; col[j + 3] = a[o + 3 * n + i];
   }
-  return { pos, col };
+  for (let i = 0, t = 0; i < n; i++) { t = (t + a[o + 4 * n + i]) & 255; val[2 * i] = t; val[2 * i + 1] = a[o + 5 * n + i]; }
+  return { pos, col, val };
 }
 
 // ---------------------------------------------------------------- scene
@@ -53,10 +54,15 @@ let dirty = true;
 controls.addEventListener('change', () => { dirty = true; });
 
 const mat = new THREE.ShaderMaterial({
-  uniforms: { uProj: { value: 1000 }, uSize: { value: 1 }, uMode: { value: 0 }, uAbove: { value: 1 }, uPick: { value: 0 }, uMin: { value: 1.3 * DPR }, uMax: { value: 46 * DPR } },
+  uniforms: { uTr: { value: new THREE.Vector2(20, 45) }, uT: { value: new THREE.Vector2(15, 65.8) }, uPal: { value: Array.from({ length: 13 }, () => new THREE.Vector3()) }, uProj: { value: 1000 }, uSize: { value: 1 }, uMode: { value: 0 }, uAbove: { value: 1 }, uPick: { value: 0 }, uMin: { value: 1.3 * DPR }, uMax: { value: 46 * DPR } },
   vertexShader: /* glsl */`
-attribute vec4 col; uniform float uProj, uSize, uAbove, uMin, uMax, uPick; uniform int uMode;
-varying vec3 vCol; varying vec3 vPos;
+attribute vec4 col; attribute vec2 val; uniform vec2 uTr, uT; uniform vec3 uPal[13]; uniform float uProj, uSize, uAbove, uMin, uMax, uPick; uniform int uMode;
+varying vec3 vCol; varying vec3 vPos; varying vec2 vVal;
+vec3 hot(float t) {
+  vec3 a = vec3(.07, .05, .20), b = vec3(.34, .06, .43), c = vec3(.73, .21, .33), d = vec3(.98, .56, .04), e = vec3(.99, 1., .64);     // inferno, its dark end lifted
+  t = clamp(t, 0., 1.) * 4.;
+  return t < 1. ? mix(a, b, t) : t < 2. ? mix(b, c, t - 1.) : t < 3. ? mix(c, d, t - 2.) : mix(d, e, t - 3.);
+}
 vec3 ramp(float t) {
   vec3 a = vec3(.267, .004, .329), b = vec3(.231, .322, .545), c = vec3(.129, .569, .549), d = vec3(.369, .788, .384), e = vec3(.992, .906, .145);
   t = clamp(t, 0., 1.) * 4.;
@@ -64,17 +70,20 @@ vec3 ramp(float t) {
 }
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.);
-  vPos = w.xyz;
+  vPos = w.xyz; vVal = val;
   vec4 mv = viewMatrix * w;
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(2. * col.a * .51 * uSize * uProj / -mv.z, uMin, uMax);      // col.a: radius in 2 mm steps, 0..1 stands for 0..0.51 m
   if (uAbove < .5 && w.z > .3) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 0.; }
   float lum = dot(col.rgb, vec3(.299, .587, .114));
   vCol = uMode == 1 ? ramp(w.z / 40.) * (.45 + .75 * lum) : col.rgb;
+  if (uMode == 2) vCol = val.x < .5 ? vec3(.10 + .22 * lum) : hot((uT.x + (val.x - 1.) / 254. * (uT.y - uT.x) - uTr.x) / (uTr.y - uTr.x));
+  if (uMode == 3) { int k = int(val.y + .5); for (int i = 0; i < 13; i++) if (i == k) vCol = uPal[i] * (.55 + .6 * lum); }
+  if (uMode == 4) vCol = vec3(.12 + .5 * lum);
 }`,
   fragmentShader: /* glsl */`
-uniform float uPick; varying vec3 vCol; varying vec3 vPos;
-void main() { vec2 q = gl_PointCoord * 2. - 1.; if (dot(q, q) > 1.) discard; gl_FragColor = uPick > .5 ? vec4(vPos, 1.) : vec4(vCol, 1.); }`,
+uniform float uPick; varying vec3 vCol; varying vec3 vPos; varying vec2 vVal;
+void main() { vec2 q = gl_PointCoord * 2. - 1.; if (dot(q, q) > 1.) discard; gl_FragColor = uPick > 1.5 ? vec4(vVal, 0., 1.) : uPick > .5 ? vec4(vPos, 1.) : vec4(vCol, 1.); }`,
 });
 const setU = (k, v) => { mat.uniforms[k].value = v; dirty = true; };
 
@@ -123,6 +132,7 @@ function points(d, t) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
   g.setAttribute('col', new THREE.BufferAttribute(d.col, 4, true));
+  g.setAttribute('val', new THREE.BufferAttribute(d.val, 2));
   const s = 32, top = (t.top + 12) / IDX.scale;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(s / 2 / IDX.scale, s / 2 / IDX.scale, top / 2), Math.hypot(s / IDX.scale, top) / 2 + 200);
   const p = new THREE.Points(g, mat);
@@ -148,7 +158,7 @@ const frustum = new THREE.Frustum(), M4 = new THREE.Matrix4(), S3 = new THREE.Sp
 /** which detail each tile should have: by how large its points' spacing looks from the camera, nearest and in view first, up to the budget */
 function updateLOD() {
   if (!V.ready) return;
-  const c = camera.position, proj = mat.uniforms.uProj.value / DPR, far0 = 0.2 * proj / 1.7, far1 = 0.45 * proj / 1.7;
+  const c = camera.position, proj = mat.uniforms.uProj.value / DPR, far0 = IDX.cells[0] * proj / 1.7, far1 = IDX.cells[1] * proj / 1.7;
   frustum.setFromProjectionMatrix(M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const t of tiles) {
     const dx = Math.max(t.o[0] - c.x, 0, c.x - t.o[0] - 32), dy = Math.max(t.o[1] - c.y, 0, c.y - t.o[1] - 32), dz = Math.max(c.z - t.top, 0);
@@ -173,7 +183,7 @@ function updateLOD() {
 }
 
 // ---------------------------------------------------------------- map and route
-const G = { map: new THREE.Group(), route: new THREE.Group(), gaps: new THREE.Group(), mark: new THREE.Group() };
+const G = { map: new THREE.Group(), route: new THREE.Group(), gaps: new THREE.Group(), mark: new THREE.Group(), mrt: new THREE.Group() };
 Object.values(G).forEach((g) => scene.add(g));
 function flat(pos, idx, colour, order) {
   const g = new THREE.BufferGeometry();
@@ -217,6 +227,25 @@ function drawRoute() {
   });
 }
 
+// ---------------------------------------------------------------- mean radiant temperature: one square per place, 1.1 m over the ground
+const HOT = [[.07, .05, .20], [.34, .06, .43], [.73, .21, .33], [.98, .56, .04], [.99, 1, .64]];
+const hot = (t) => { t = Math.min(1, Math.max(0, t)) * 4; const i = Math.min(3, Math.floor(t)); return HOT[i].map((v, k) => v + (t - i) * (HOT[i + 1][k] - v)); };
+let MRT = null;
+async function drawMRT() {
+  if (MRT) return; MRT = { at: new Map() };
+  const n = IDX.mrt.n, b = await fetchBuf(`${DATA}mrt.bin.gz`), q = [0, 1, 2].map((k) => new Int16Array(b, 2 * n * k, n)), v = new Uint8Array(b, 6 * n, n), [m0, m1] = IDX.mrt.range;
+  const pos = new Float32Array(12 * n), col = new Float32Array(12 * n), idx = new Uint32Array(6 * n), h = 0.47;
+  for (let i = 0; i < n; i++) {
+    const x = q[0][i] / 10, y = q[1][i] / 10, z = q[2][i] / 100, t = 15 + v[i] / 4, c = hot((t - m0) / (m1 - m0));
+    MRT.at.set(`${Math.round(x)}_${Math.round(y)}`, t);
+    [[-h, -h], [h, -h], [h, h], [-h, h]].forEach(([a, e], k) => { pos.set([x + a, y + e, z], 12 * i + 3 * k); col.set(c, 12 * i + 3 * k); });
+    idx.set([0, 1, 2, 0, 2, 3].map((k) => 4 * i + k), 6 * i);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  G.mrt.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))); dirty = true;
+}
+const mrtAt = (x, y) => { let best = null, d = 1.5; if (MRT) for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) { const v = MRT.at.get(`${Math.round(x) + i}_${Math.round(y) + k}`), e = Math.hypot(i, k); if (v !== undefined && e < d) { d = e; best = v; } } return best; };
+
 // ---------------------------------------------------------------- picking: the points round one pixel drawn once more, their places as colour
 const pickTarget = new THREE.WebGLRenderTarget(9, 9, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 function pick(x, y) {
@@ -224,11 +253,12 @@ function pick(x, y) {
   scene.background = null; mat.uniforms.uPick.value = 1;
   camera.setViewOffset(innerWidth * DPR, innerHeight * DPR, Math.round(x * DPR) - 4, Math.round(y * DPR) - 4, 9, 9);
   const a = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(pickTarget); renderer.clear(); renderer.render(scene, camera);
-  const b = new Float32Array(9 * 9 * 4); renderer.readRenderTargetPixels(pickTarget, 0, 0, 9, 9, b);
+  const b = new Float32Array(9 * 9 * 4), w = new Float32Array(9 * 9 * 4); renderer.readRenderTargetPixels(pickTarget, 0, 0, 9, 9, b);
+  mat.uniforms.uPick.value = 2; renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(pickTarget, 0, 0, 9, 9, w);
   renderer.setRenderTarget(null); renderer.setClearColor(0, a); camera.clearViewOffset(); mat.uniforms.uPick.value = 0; scene.background = bg;
   Object.values(G).forEach((g, i) => { g.visible = show[i]; }); dirty = true;
   let best = null, bd = 1e9;
-  for (let i = 0; i < 81; i++) if (b[4 * i + 3] > 0.5) { const e = Math.hypot(i % 9 - 4, Math.floor(i / 9) - 4); if (e < bd) { bd = e; best = new THREE.Vector3(b[4 * i], b[4 * i + 1], b[4 * i + 2]); } }
+  for (let i = 0; i < 81; i++) if (b[4 * i + 3] > 0.5) { const e = Math.hypot(i % 9 - 4, Math.floor(i / 9) - 4); if (e < bd) { bd = e; best = new THREE.Vector3(b[4 * i], b[4 * i + 1], b[4 * i + 2]); best.val = [w[4 * i], w[4 * i + 1]]; } }
   return best;
 }
 const nearest = (x, y) => { const R = IDX.route; let k = 0, d = 1e9; for (let i = 0; i < R.x.length; i++) { const e = Math.hypot(R.x[i] - x, R.y[i] - y); if (e < d) { d = e; k = i; } } return [k, d]; };
@@ -238,6 +268,9 @@ function closeInfo() { $('info').hidden = true; G.mark.clear(); dirty = true; }
 function info(p) {
   const [k, d] = nearest(p.x, p.y), R = IDX.route, ll = latlon(p.x, p.y).map((v) => v.toFixed(6)).join(', ');
   $('info').innerHTML = `<button class="close" aria-label="Close">×</button><h3>${p.z < 0.3 ? 'Ground' : 'Above the ground'}</h3><table>
+    <tr><td>Surface temperature</td><td>${p.val[0] < 0.5 ? 'not measured' : `${(IDX.T[0] + (p.val[0] - 1) / 254 * (IDX.T[1] - IDX.T[0])).toFixed(1)} °C`}</td></tr>
+    <tr><td>Material</td><td>${IDX.materials[Math.round(p.val[1])].name}</td></tr>${mrtAt(p.x, p.y) === null ? '' : `
+    <tr><td>Mean radiant temperature here</td><td>${mrtAt(p.x, p.y).toFixed(0)} °C</td></tr>`}
     <tr><td>Height above the road</td><td>${Math.abs(p.z) < 0.05 ? '0.0' : p.z.toFixed(1)} m</td></tr>
     <tr><td>Distance to the driven route</td><td>${d.toFixed(0)} m</td></tr>
     <tr><td>Car passed at</td><td>${clock(R.t[k])}, ${R.v[k]} km/h</td></tr>
@@ -303,7 +336,13 @@ const LAYERS = ['above', 'route', 'gaps', 'map', 'edl'];
 function apply() {
   setU('uMode', +document.querySelector('input[name=mode]:checked').value); setU('uAbove', $('above').checked ? 1 : 0); setU('uSize', +$('size').value);
   for (const k of ['route', 'gaps', 'map']) G[k].visible = $(k).checked;
-  post.uniforms.uOn.value = $('edl').checked ? 1 : 0; $('legend').hidden = mat.uniforms.uMode.value !== 1; dirty = true;
+  post.uniforms.uOn.value = $('edl').checked ? 1 : 0; const m = mat.uniforms.uMode.value; ['legend', 'legendT', 'legendM', 'legendR'].forEach((k, i) => { $(k).hidden = m !== [1, 2, 3, 4][i]; }); G.mrt.visible = m === 4; if (m === 4) drawMRT().catch(console.error); dirty = true;
+}
+function legends() {
+  const bar = (id, [a, b]) => { $(id).querySelector('.ticks').innerHTML = [0, 1, 2, 3, 4].map((k) => `<span>${Math.round(a + (b - a) * k / 4)}${k === 4 ? ' °C' : ''}</span>`).join(''); };
+  bar('legendT', IDX.temp); bar('legendR', IDX.mrt.range); setU('uTr', new THREE.Vector2(...IDX.temp)); setU('uT', new THREE.Vector2(...IDX.T)); setU('uPal', IDX.materials.map((m) => new THREE.Vector3(...m.color)));
+  const all = IDX.materials.reduce((s, m) => s + m.n, 0);
+  $('legendM').innerHTML = [...IDX.materials.slice(1), IDX.materials[0]].filter((m) => m.n > 0.001 * all).map((m) => `<div class="row"><i class="sw" style="background:rgb(${m.color.map((v) => Math.round(255 * v)).join(',')})"></i> ${m.name}</div>`).join('');
 }
 document.querySelectorAll('input[name=mode]').forEach((e) => { e.onchange = apply; });
 [...LAYERS, 'size'].forEach((k) => { $(k).oninput = apply; });
@@ -320,18 +359,18 @@ async function main() {
   resize();
   IDX = await (await fetch(`${DATA}index.json`)).json();
   const R = IDX.route, km = (2 * (R.x.length - 1) / 1000).toFixed(1), miss = R.ok.reduce((s, v) => s + (v ? 0 : 2), 0);
-  $('about').textContent = `Built from ${IDX.pieces.shown} of ${IDX.pieces.all} pieces of the drive (${(IDX.points[0] / 1e6).toFixed(0)} million points). The others failed the check twice and are left out: ${(miss / 1000).toFixed(1)} of ${km} km have no points nearby, drawn in orange.`;
+  $('about').textContent = `Built from ${IDX.pieces.shown} of ${IDX.pieces.all} pieces of the drive (${(IDX.points[0] / 1e6).toFixed(0)} million points). The others failed the check or stand alone, and are left out: ${(miss / 1000).toFixed(1)} of ${km} km have no points nearby, drawn in orange.`;
   IDX.sections.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${clock(R.t[s.a]).slice(0, 5)}, ${(2 * (s.b - s.a) / 1000).toFixed(1)} km`; $('goto').append(o); });
-  if (params.get('mode') === '1') document.querySelector('input[name=mode][value="1"]').checked = true;
+  if (['1', '2', '3', '4'].includes(params.get('mode'))) document.querySelector(`input[name=mode][value="${params.get('mode')}"]`).checked = true;
   if (params.has('show')) { const on = params.get('show').split(','); LAYERS.forEach((k) => { $(k).checked = on.includes(k); }); }
   if (params.get('panel') === '0') ['panel', 'panelToggle'].forEach((k) => { $(k).style.display = 'none'; });
-  drawMap(); drawRoute(); resize(); apply(); showAt();
+  drawMap(); drawRoute(); legends(); resize(); apply(); showAt();
   const num = (k) => new THREE.Vector3(...params.get(k).split(',').map(Number)), [p, q] = params.get('cam') && params.get('tgt') ? [num('cam'), num('tgt')] : whole();
   camera.position.copy(p); controls.target.copy(q); controls.update();
   $('status').textContent = 'Loading the whole drive';
   const all = new Uint8Array(await fetchBuf(`${DATA}coarse.bin.gz`)); let o = 0;
   tiles = IDX.tiles.map((t) => ({ ...t, level: COARSE, want: COARSE, fine: null, busy: false }));
-  for (const t of tiles) { t.coarse = points(decode(all.subarray(o, o + 10 * t.n[2]), t.n[2]), t); o += 10 * t.n[2]; scene.add(t.coarse); }
+  for (const t of tiles) { t.coarse = points(decode(all.subarray(o, o + 12 * t.n[2]), t.n[2]), t); o += 12 * t.n[2]; scene.add(t.coarse); }
   if (o !== all.length) throw new Error('the overview does not match its index');
   V.tiles = tiles; V.ready = true; dirty = true; updateLOD(); setInterval(updateLOD, 250);
 }

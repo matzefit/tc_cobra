@@ -20,9 +20,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--stage)
 .play { display: flex; align-items: center; gap: 8px; }
 .play button { width: 56px; }
 .play input { flex: 1; min-width: 0; }
-#legend { margin: 2px 0 6px 20px; font-size: 11px; color: var(--ink-3); }
+#legend, #legendT, #legendM, #legendR { margin: 2px 0 6px 20px; font-size: 11px; color: var(--ink-3); }
 #legend .bar { height: 9px; border-radius: 2px; background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725); }
-#legend .ticks { display: flex; justify-content: space-between; margin-top: 2px; }
+.bar.hot { height: 9px; border-radius: 2px; background: linear-gradient(90deg, #120d33, #570f6e, #ba3654, #fa8f0a, #fcffa3); }
+.ticks { display: flex; justify-content: space-between; margin-top: 2px; }
 details summary { cursor: pointer; }
 details summary h2 { display: inline; }
 details p { color: var(--ink-2); margin: 6px 0; }
@@ -54,3 +55,4 @@ a { color: var(--accent); }
   #status { left: 12px; top: 12px; bottom: auto; }
   .row { padding: 6px 0; }
 }
+#legendM { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; } #legendM[hidden] { display: none; } #legendM .row { cursor: default; padding: 1px 0; gap: 5px; } .note.flat { margin: 2px 0 0; font-size: 11px; color: var(--ink-3); min-height: 0; }

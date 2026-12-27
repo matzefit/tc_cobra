@@ -19,8 +19,8 @@
 <aside id="panel">
   <header>
     <h1>COBRA drive, Dubai</h1>
-    <p class="sub">The Greens and Barsha Heights, 12 November 2026. 3D point cloud from one drive with six cameras on a car.</p>
-    <p class="draft">Draft: photo colours only, with gaps</p>
+    <p class="sub">The Greens and Barsha Heights, 12 November 2026. 3D point cloud and heat from one drive with six colour and six thermal cameras on a car.</p>
+    <p class="draft">Draft, with gaps. Temperatures not yet checked on the ground</p>
   </header>
 
   <section>
@@ -39,9 +39,12 @@
     <label class="row"><input type="radio" name="mode" value="0" checked> Photo colours</label>
     <label class="row"><input type="radio" name="mode" value="1"> Height above the road</label>
     <div id="legend" hidden><div class="bar"></div><div class="ticks"><span>0 m</span><span>10</span><span>20</span><span>30</span><span>40 m</span></div></div>
-    <label class="row off"><input type="radio" disabled> Surface temperature <em>not yet</em></label>
-    <label class="row off"><input type="radio" disabled> Material <em>not yet</em></label>
-    <label class="row off"><input type="radio" disabled> Mean radiant temperature <em>not yet</em></label>
+    <label class="row"><input type="radio" name="mode" value="2"> Surface temperature</label>
+    <div id="legendT" hidden><div class="bar hot"></div><div class="ticks"></div><div class="note flat">Dark grey: not measured</div></div>
+    <label class="row"><input type="radio" name="mode" value="3"> Material</label>
+    <div id="legendM" hidden></div>
+    <label class="row"><input type="radio" name="mode" value="4"> Mean radiant temperature</label>
+    <div id="legendR" hidden><div class="bar hot"></div><div class="ticks"></div><div class="note flat">For a standing person, 1.1 m above the ground</div></div>
   </section>
 
   <section>
@@ -57,7 +60,10 @@
   <section>
     <details><summary><h2>About this draft</h2></summary>
       <p id="about"></p>
-      <p>Moving cars, people and some leftover sky are still in the cloud. The road is drawn flat, so real slopes are missing. Colours are evened out by eye between the cameras. Building heights and positions have not been checked.</p>
+      <p>Surface temperature comes from the thermal cameras, read as for a surface that reflects no heat. Dark grey points were not seen by them.</p>
+      <p>Mean radiant temperature is computed for a standing person from the measured surface temperatures and a clear sky at the time the car passed. It is no measurement.</p>
+      <p>Materials come from an automatic reading of the pictures (SAM 3).</p>
+      <p>Moving cars, people and sky are taken out as far as the pictures show them. Some false shapes remain at open junctions. The road is drawn flat over each stretch. Building heights and positions have not been checked.</p>
       <p>3D reconstruction with LoopMap, for noncommercial research use only.</p>
     </details>
   </section>
