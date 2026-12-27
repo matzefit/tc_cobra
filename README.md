@@ -27,6 +27,9 @@ On your own computer: `python -m http.server 8000` in this folder, then http://l
 - Every piece stands where the GPS puts it, up to a few metres off.
 - The road is drawn flat over each stretch: real slopes are missing.
 - Building heights and positions have not been checked.
+- **Shade from tall or distant buildings is missing** in the mean radiant temperature: only what the car saw up to about 40 m away counts. Places in the shade
+  of such a building show as sunny and too warm, for example around 15:28 on the southern road.
+- The same road read on two passes a few minutes apart can differ by several degrees; the largest median difference between two passes is 7 °C.
 
 ## Files
 
