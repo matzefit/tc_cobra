@@ -26,9 +26,10 @@ On your own computer: `python -m http.server 8000` in this folder, then http://l
 - What the car's own pictures contradict is taken out, and so are buildings that stand away from every building of OpenStreetMap. Some false shapes remain at the large junctions.
 - Every piece stands where the GPS puts it, up to a few metres off.
 - The road is drawn flat over each stretch: real slopes are missing.
-- Building heights and positions have not been checked.
-- **Shade from tall or distant buildings is missing** in the mean radiant temperature: only what the car saw up to about 40 m away counts. Places in the shade
-  of such a building show as sunny and too warm, for example around 15:28 on the southern road.
+- Positions have not been checked.
+- **Shade from tall or distant buildings** in the mean radiant temperature comes from OpenStreetMap footprints, with heights read from the car's own pictures
+  (else from the map's floors). A long building wall the map lacks gets a block of its own. Buildings that no picture shows and the map gives no floors
+  for are left out, so some shaded places still show too warm. These blocks are not in the point cloud.
 - The same road read on two passes a few minutes apart can differ by several degrees; the largest median difference between two passes is 7 °C.
 
 ## Files
